@@ -7552,6 +7552,7 @@ HRESULT CreateEngine(std::uint64_t generation){
         if(!engineStart)return S_OK; // window gone: nothing to restore into
         if(used){if(environment.p&&environment.p!=env)WatchEngineExit(environment.p,root,id); /* a retry replaces an earlier environment: its hold follows its exit */environment.set(env);}
         engineStart->Created(generation,hr);return S_OK;});
+    if(!privateWindow)for(const auto& r:ExtensionRecords())if(OwnedFolder(r.folder))EP::WorkerKnown(r.folder);   // every start, so the files say nothing of a « Privé » container
     PrivateJarSweepSoon(profileDir,10);PrepareSpelling(profileDir);auto options=NewEngineOptions();HRESULT hr=engineCreate(nullptr,profileDir.c_str(),options,done);options->Release();done->Release();
     if(FAILED(hr))EngineDropped(root,id,L"start attempt not started");
     return hr;

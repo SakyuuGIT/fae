@@ -35,7 +35,7 @@ void PrivateJarExtensions(std::shared_ptr<Com<ICoreWebView2Profile7>> into,std::
         if(!own||FAILED(own->QueryInterface(IID_ICoreWebView2Profile7,(void**)&p7.p))||!p7.p){release();then();return;}
         auto listed=Callback<ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler,HRESULT,ICoreWebView2BrowserExtensionList*>([into,then,release](HRESULT hr,ICoreWebView2BrowserExtensionList* list)->HRESULT{
             auto folders=std::make_shared<std::vector<std::wstring>>();
-            if(SUCCEEDED(hr)&&list)for(const auto& r:ExtensionRecords()){if(r.folder.empty())continue;auto ext=FindExtension(list,r.id);BOOL on=FALSE;if(ext.p&&SUCCEEDED(ext->get_IsEnabled(&on))&&on)folders->push_back(r.folder);}
+            if(SUCCEEDED(hr)&&list)for(const auto& r:ExtensionRecords()){if(r.folder.empty())continue;auto ext=FindExtension(list,r.id);BOOL on=FALSE;if(ext.p&&SUCCEEDED(ext->get_IsEnabled(&on))&&on){if(OwnedFolder(r.folder))EP::WorkerKnown(r.folder);folders->push_back(r.folder);}}
             release();PrivateJarAdd(into,folders,0,then);return S_OK;});
         const HRESULT asked=p7->GetBrowserExtensions(listed);listed->Release();if(FAILED(asked)){release();then();}});
 }
