@@ -68,7 +68,7 @@ enum Hit : int {
     FaeAutoUpdate = 7202, FaeCheckNow = 7203, FaeRestartHit = 7204,   // Fae itself
     UnloadCollapsed = 7105,
     ExtStoreHit = 77, ExtUnpackedHit = 78, ExtCrxHit = 79, ThemeHit = 99, ThemeResetHit = 808, ThemeFileHit = 809, DirectionHit = 810, ColorThemeHit = 815, ExtensionRowBase = 2100, ScriptRowBase = 2200,
-    HermesBridgeHit = 812, AddressWidthHit = 813, PinSizeHit = 814,
+    HermesBridgeHit = 812, AddressWidthHit = 813, PinSizeHit = 814, SleepLookHit = 816,
     BookmarkFoldersHit = 7410, ImportHtmlHit = 7411, ExportBookmarksHit = 7412,   // Réglages › Favoris
     // Conteneurs (the section): a row per container, « Nouveau conteneur », then the rows of one container's page.
     ContainerRowBase = 2300, ContainerAdd = 7400, ContainerNameHit = 7401, ContainerColourHit = 7402, ContainerClear = 7403, ContainerDelete = 7404,
@@ -223,7 +223,7 @@ inline int Opener(View v) {
 inline const wchar_t* PresetLabel(BrowserSettings::Performance p) { return p == BrowserSettings::Performance::Plume ? TR(settings_plume) : p == BrowserSettings::Performance::Smooth ? TR(perf_smooth) : TR(perf_balanced); }
 
 // ---- Choices among a few: a segmented control (Kit), or the colours' tiles ----
-constexpr int ChoiceHits[] = {CatEngine, HomePageHit, BookmarksBarHit, Zoom, DirectionHit, ColorThemeHit, Sleep, TabPositionHit, AutoplayHit, Tracking, AdBlockerHit, PresetHit, AddressWidthHit, BookmarkFoldersHit, PinSizeHit};
+constexpr int ChoiceHits[] = {CatEngine, HomePageHit, BookmarksBarHit, Zoom, DirectionHit, ColorThemeHit, Sleep, TabPositionHit, AutoplayHit, Tracking, AdBlockerHit, PresetHit, AddressWidthHit, BookmarkFoldersHit, PinSizeHit, SleepLookHit};
 constexpr int OptionsEach = 16;
 inline int ChoiceNumber(int choice) { for (int i = 0; i < static_cast<int>(std::size(ChoiceHits)); ++i) if (ChoiceHits[i] == choice) return i; return -1; }
 inline int OptionHit(int choice, int k) { return OptionBase + ChoiceNumber(choice) * OptionsEach + k; }
@@ -247,6 +247,7 @@ inline std::vector<std::wstring> ChoiceOptions(int choice) {
     case AddressWidthHit: v = {TR(settings_address_centered), TR(settings_address_full)}; break;
     case BookmarkFoldersHit: v = {TR(settings_folders_list), TR(settings_folders_grid)}; break;
     case PinSizeHit: v = {TR(settings_pin_small), TR(settings_pin_medium), TR(settings_pin_large)}; break;
+    case SleepLookHit: v = {TR(settings_sleep_dimmed), TR(settings_sleep_greyed), TR(settings_sleep_struck), TR(settings_sleep_plain)}; break;
     case AutoplayHit: all(AutoplayCount, [](int i) { return std::wstring(Info(static_cast<BrowserSettings::Autoplay>(i)).label); }); break;
     case Tracking: all(TrackingCount, [](int i) { return std::wstring(Info(static_cast<BrowserSettings::Tracking>(i)).label); }); break;
     case AdBlockerHit: all(AdBlockerCount, [](int i) { return std::wstring(Info(static_cast<AdBlocker>(i)).label); }); break;
@@ -274,7 +275,7 @@ inline int ChoiceIndex(int choice, const BrowserSettings::State& s) {
     case ColorThemeHit: return s.colorTheme; case Sleep: return at(BrowserSettings::SleepChoices, s.sleepMinutes);
     case TabPositionHit: return static_cast<int>(s.tabPosition); case AutoplayHit: return static_cast<int>(s.autoplay); case Tracking: return static_cast<int>(s.tracking);
     case AdBlockerHit: return static_cast<int>(s.adBlocker); case PresetHit: return static_cast<int>(BrowserSettings::PerformanceOf(s));
-    case AddressWidthHit: return s.addressFullWidth ? 1 : 0; case BookmarkFoldersHit: return s.bookmarkGrid ? 1 : 0; case PinSizeHit: return s.pinnedSize == 32 ? 0 : s.pinnedSize == 58 ? 2 : 1; default: return -1;
+    case AddressWidthHit: return s.addressFullWidth ? 1 : 0; case BookmarkFoldersHit: return s.bookmarkGrid ? 1 : 0; case PinSizeHit: return s.pinnedSize == 32 ? 0 : s.pinnedSize == 58 ? 2 : 1; case SleepLookHit: return s.sleepLook; default: return -1;
     }
 }
 // What the one chosen does, said under the control where its name is not enough.
@@ -289,7 +290,7 @@ inline const wchar_t* ChoiceTitle(int choice) {
     case CatEngine: return TR(settings_engine); case HomePageHit: return TR(settings_homepage); case BookmarksBarHit: return TR(settings_bookmarks_bar); case Zoom: return TR(settings_page_size);
     case DirectionHit: return TR(settings_direction); case ColorThemeHit: return TR(settings_color); case Sleep: return TR(settings_sleep_after);
     case TabPositionHit: return TR(settings_new_tabs_open); case AutoplayHit: return TR(settings_autoplay_videos); case Tracking: return TR(settings_tracking);
-    case AdBlockerHit: return TR(settings_ad_blocker_choice); case PresetHit: return TR(settings_perf_choice); case AddressWidthHit: return TR(settings_address_width); case BookmarkFoldersHit: return TR(settings_bookmark_folders); case PinSizeHit: return TR(settings_pin_size); default: return L"";
+    case AdBlockerHit: return TR(settings_ad_blocker_choice); case PresetHit: return TR(settings_perf_choice); case AddressWidthHit: return TR(settings_address_width); case BookmarkFoldersHit: return TR(settings_bookmark_folders); case PinSizeHit: return TR(settings_pin_size); case SleepLookHit: return TR(settings_sleep_look); default: return L"";
     }
 }
 
@@ -513,7 +514,7 @@ inline std::vector<Slot> ContentSlots(View view, const LayoutInput& in, float sc
         toggle(ConfirmClose, TR(settings_confirm_close_tabs));
         toggle(CloseWithLastTab, TR(settings_close_with_last_tab));
         toggle(MuteBackground, TR(settings_mute_background));
-        more([&] { auto* s = choice(AutoplayHit); (void)s; const auto f = noteOf(AutoplayHit, in.autoplayPending ? pendingNote(PendingValueKey) : std::vector<std::wstring>{}); if (f.h > .001f && !f.lines.empty()) { auto* n = note(f.lines); n->opacity = f.a; n->height *= f.h; y -= n->lines.size() * descriptionLine * (1 - f.h); } });
+        more([&] { choice(SleepLookHit); auto* s = choice(AutoplayHit); (void)s; const auto f = noteOf(AutoplayHit, in.autoplayPending ? pendingNote(PendingValueKey) : std::vector<std::wstring>{}); if (f.h > .001f && !f.lines.empty()) { auto* n = note(f.lines); n->opacity = f.a; n->height *= f.h; y -= n->lines.size() * descriptionLine * (1 - f.h); } });
     } else if (view == View::Bookmarks) {
         choice(BookmarksBarHit); toggle(BookmarksRowHit, TR(settings_bookmarks_row)); choice(BookmarkFoldersHit);
         if (in.importData) { add(Kind::Nav, ImportData, row, TR(settings_import_data)); add(Kind::Nav, ImportHtmlHit, row, TR(settings_import_html)); }
@@ -777,6 +778,7 @@ inline const Searchable SearchIndex[] = {
     {ThemeFileHit, {I::settings_theme_file}, {I::settings_display}, View::Display, {I::search_kw_theme_file}},
     {GrayscaleText, {I::settings_grayscale_text}, {I::settings_display}, View::Display, {I::search_kw_grayscale_text}},
     {Sleep, {I::settings_sleep_after}, {I::settings_tabs}, View::Tabs, {I::search_kw_sleep}},
+    {SleepLookHit, {I::settings_sleep_look}, {I::settings_tabs}, View::Tabs, {I::search_kw_sleep}},
     {TabPositionHit, {I::settings_new_tabs_open}, {I::settings_tabs}, View::Tabs, {I::search_kw_new_tabs}},
     {ConfirmClose, {I::settings_confirm_close_tabs}, {I::settings_tabs}, View::Tabs, {I::search_kw_confirm_close}},
     {CloseWithLastTab, {I::settings_close_with_last_tab}, {I::settings_tabs}, View::Tabs, {I::search_kw_close_with_last_tab}},
@@ -1941,6 +1943,7 @@ private:
         case ColorThemeHit: state_->colorTheme = k; changed(Change::ColorTheme); break;
         case AddressWidthHit: state_->addressFullWidth = k == 1; changed(Change::AddressWidth); break;
         case PinSizeHit: state_->pinnedSize = k == 0 ? 32 : k == 2 ? 58 : 0; changed(Change::AddressWidth); break;   // same effect: the chrome is laid out again
+        case SleepLookHit: state_->sleepLook = k; changed(Change::AddressWidth); break;   // same effect: the chrome is painted again
         case Sleep: state_->sleepMinutes = SleepChoices[k]; changed(Change::Sleep); break;
         case TabPositionHit: state_->tabPosition = static_cast<BrowserSettings::TabPosition>(k); changed(Change::TabPosition); break;
         case AutoplayHit: state_->autoplay = static_cast<BrowserSettings::Autoplay>(k); changed(Change::Autoplay); break;

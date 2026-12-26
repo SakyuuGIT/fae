@@ -68,8 +68,14 @@ inline float TabContentOpacity(float presence) noexcept { return Ease((presence-
 // host), so the tabs seen asleep stay in `dozing` until their selection fade ends, and nothing switches mid-fade.
 namespace TabSleep {
 inline constexpr float favicon = .6f, title = .68f;   // title: Design::Text::secondary
-inline float Favicon(float dim) noexcept { return 1-(1-favicon)*Clamp(dim); }
-inline float Title(float rest, float dim) noexcept { return rest+(title-rest)*Clamp(dim); }
+inline constexpr float greyFavicon = .3f, greyTitle = .4f;
+// How an unloaded tab looks: Réglages > Onglets, or fae-theme.json « sleeping », which wins.
+enum Look { Dimmed, Greyed, Struck, Plain, LookCount };
+inline int lookTheme = -1, lookChosen = Dimmed;
+inline int Current() noexcept { return lookTheme >= 0 ? lookTheme : lookChosen; }
+inline float Favicon(float dim) noexcept { const int l = Current(); return l == Plain ? 1.f : 1-(1-(l == Greyed ? greyFavicon : favicon))*Clamp(dim); }
+inline float Title(float rest, float dim) noexcept { const int l = Current(); return l == Plain ? rest : rest+((l == Greyed ? greyTitle : title)-rest)*Clamp(dim); }
+inline float Strike(float dim) noexcept { return Current() == Struck ? Clamp(dim) : 0.f; }
 inline float Dim(std::set<unsigned>& dozing, unsigned key, bool asleep, bool selected, float emphasis) {
     if (asleep || (selected && emphasis < 1 && dozing.count(key))) { dozing.insert(key); return 1-Clamp(emphasis); }
     dozing.erase(key); return 0;

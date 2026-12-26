@@ -32,6 +32,9 @@ int main() {
         Check(CT::ReadUser("{ \"size\": { \"pinned\": 4 } }", z, why) && z.pinned == 28, "size.pinned is clamped up");
         Check(CT::ReadUser("{ \"size\": { \"pinned\": 900 } }", z, why) && z.pinned == 64, "size.pinned is clamped down");
         Check(!CT::ReadUser("{ \"size\": { \"tab\": 32 } }", bad, why), "an unknown size is an error");
+        CT::User nap; Check(CT::ReadUser("{ \"sleeping\": \"struck\" }", nap, why) && nap.sleeping == 2 && CT::User{}.sleeping == -1, "sleeping is read");
+        Check(CT::Build(nullptr, &nap, [](const std::wstring&) { return std::optional<CT::Rgb>(); }).sleeping == 2, "sleeping reaches the look");
+        Check(!CT::ReadUser("{ \"sleeping\": \"blue\" }", bad, why), "an unknown sleeping look is an error");
         CT::User empty; Check(CT::ReadUser("{ \"colors\": { \"_note\": \"x\" } }", empty, why), "« _ » keys are notes");
     }
     // ---- HSL shift (Chrome's semantics) -------------------------------------------------------------------------

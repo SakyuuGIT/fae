@@ -261,6 +261,7 @@ struct State {
     bool bookmarksBarRow = false;        // side tabs: the bar stays a row above the page instead of the column's grid
     bool bookmarkGrid = false;           // a bar folder opens as a classic list, else as tiles
     int pinnedSize = 0;                  // a pinned tab's tile: 0 the design's, 32 small, 58 large
+    int sleepLook = 0;                   // an unloaded tab: 0 dimmed, 1 greyed, 2 struck through, 3 as the others (Motion::TabSleep::Look)
     bool sideToolbar = false;            // side tabs: the toolbar stays a row above the page instead of the column's controls
     // Window layout (#127, 2026-11-24): « Position des onglets ». Applied live, no restart; a narrow window shows
     // the panel compact without touching it.
@@ -318,7 +319,7 @@ struct State {
                confirmCloseTabs == o.confirmCloseTabs && closeWithLastTab == o.closeWithLastTab && adBlock == o.adBlock && adBlocker == o.adBlocker && youtubeCap == o.youtubeCap &&
                httpsOnly == o.httpsOnly && blockThirdPartyCookies == o.blockThirdPartyCookies && cleanLinks == o.cleanLinks && extensionUpdates == o.extensionUpdates && faeUpdates == o.faeUpdates && memorySaver == o.memorySaver && unloadCollapsed == o.unloadCollapsed && plume == o.plume && smooth == o.smooth && keepTabs == o.keepTabs && memoryBudget == o.memoryBudget && plumeButton == o.plumeButton && hermesBridge == o.hermesBridge &&
                muteBackground == o.muteBackground && autoplay == o.autoplay && grayscaleText == o.grayscaleText &&
-               bookmarksBar == o.bookmarksBar && bookmarksBarRow == o.bookmarksBarRow && sideToolbar == o.sideToolbar && pinnedSize == o.pinnedSize && bookmarkGrid == o.bookmarkGrid && tabsPosition == o.tabsPosition && direction == o.direction && addressFullWidth == o.addressFullWidth && colorTheme == o.colorTheme && sideWidth == o.sideWidth && accent == o.accent &&
+               bookmarksBar == o.bookmarksBar && bookmarksBarRow == o.bookmarksBarRow && sideToolbar == o.sideToolbar && pinnedSize == o.pinnedSize && sleepLook == o.sleepLook && bookmarkGrid == o.bookmarkGrid && tabsPosition == o.tabsPosition && direction == o.direction && addressFullWidth == o.addressFullWidth && colorTheme == o.colorTheme && sideWidth == o.sideWidth && accent == o.accent &&
                annotationConnectPrompt == o.annotationConnectPrompt && annotationConnectDeclines == o.annotationConnectDeclines &&
                annotationRetentionDays == o.annotationRetentionDays && annotationOnboarded == o.annotationOnboarded && defaultBrowserLaterAt == o.defaultBrowserLaterAt && sideTabsOffered == o.sideTabsOffered;
     }
@@ -403,6 +404,7 @@ inline void Write(std::ostream& out, const State& s) {
         << "bookmarks-bar-row=" << (s.bookmarksBarRow ? 1 : 0) << '\n'
         << "bookmark-folders=" << (s.bookmarkGrid ? "grid" : "list") << '\n'
         << "pinned-size=" << s.pinnedSize << '\n'
+        << "sleep-look=" << s.sleepLook << '\n'
         << "side-toolbar=" << (s.sideToolbar ? 1 : 0) << '\n'
         << "tabs-position=" << Info(s.tabsPosition).key << '\n'
         << "ui-direction=" << Info(s.direction).key << '\n'
@@ -470,6 +472,7 @@ inline State Read(std::istream& in) {
         else if (key == "bookmark-folders") s.bookmarkGrid = value == "grid";
         else if (key == "side-toolbar") flag(value, s.sideToolbar);
         else if (key == "pinned-size") s.pinnedSize = value == "32" ? 32 : value == "58" ? 58 : 0;
+        else if (key == "sleep-look") s.sleepLook = value.size() == 1 && value[0] >= '0' && value[0] <= '3' ? value[0] - '0' : 0;
         else if (key == "side-tabs-offered") flag(value, s.sideTabsOffered);
         else if (key == "address-full-width") flag(value, s.addressFullWidth);
         else if (key == "annotation-connect-declines") { for (int n = 0; n <= MaxConnectDeclines; ++n) if (value == std::to_string(n)) s.annotationConnectDeclines = n; }

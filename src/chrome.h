@@ -501,6 +501,9 @@ public:
     }
     std::set<unsigned> dozing;  // tabs drawn asleep, until their selection fade ends (Motion::TabSleep, QC Onglets 6)
     // A tab's sleep dimming (1 asleep, 0 none) on the selection's fade `emphasis` (closed tabs' keys pruned).
+    // « Barré »: the line through an unloaded tab's title, as long as the title shown (its icon where there is no title).
+    void SleepStrike(D2D1_RECT_F box,float dim,float opacity){const float a=Motion::TabSleep::Strike(dim)*opacity;if(a<=0||box.right-box.left<4)return;
+        const float y=std::round((box.top+box.bottom)/2);Color(1,a);target->FillRectangle(D2D1::RectF(box.left,y,box.right,y+1),brush);}
     float SleepDim(int n,int selected,float emphasis){
         if(dozing.size()>tabKeys.size())for(auto it=dozing.begin();it!=dozing.end();)it=std::find(tabKeys.begin(),tabKeys.end(),*it)==tabKeys.end()?dozing.erase(it):std::next(it);
         return Motion::TabSleep::Dim(dozing,TabKey(n),n<(int)sleeping.size()&&sleeping[n],n==selected,Motion::Clamp(emphasis));
@@ -1926,7 +1929,7 @@ public:
         const Sidebar::Box rb{row.left,row.top,row.right,row.bottom};
         const auto fav=Sidebar::FaviconIn(rb,L.mode);
         const float dim=SleepDim(i,selected,emphasis);   // asleep: dimmed on the selection's fade (Onglets 6), never switched at its middle
-        DrawFavicon(i,R(fav),Motion::TabSleep::Favicon(dim)*alpha);DrawHermesMark(i,R(fav),Design::Tone(fill),alpha);
+        DrawFavicon(i,R(fav),Motion::TabSleep::Favicon(dim)*alpha);DrawHermesMark(i,R(fav),Design::Tone(fill),alpha);if(!full)SleepStrike(R(fav),dim,Design::Text::secondary*alpha);
         if(focus==TabBase+i)FocusRing(row,Design::Radius::control);
         if(!full){if(shown)target->PopAxisAlignedClip();return fill;}   // compact: the icon alone
         const bool closeShown=h>0||focus==CloseBase+i;
@@ -1935,6 +1938,7 @@ public:
         const float restBase=Motion::TabSleep::Title(K::titleRest,dim),rest=restBase+(K::titleHover-restBase)*h;
         const float o=(rest+(K::titleActive-rest)*emphasis)*labels*alpha;
         FadedText(title,R(t),Design::Type::label.size,o,false,active,0);
+        if(Motion::TabSleep::Strike(dim)>0){auto line=R(t);line.right=std::min(line.right,line.left+TextWidth(title,Design::Type::label.size,active));SleepStrike(line,dim,o);}
         if(closeShown){const auto cb=R(Sidebar::CloseIn(rb));const float press=motion?motion->Visual(CloseBase+i,now).press:0;
             SideGlyph(Sidebar::Glyph::close,cb,Sidebar::Complete::closeGlyph*Motion::PressScale(press,motion&&motion->ReducedMotion()),K::glyph*std::max(h,focus==CloseBase+i?1.f:0.f)*labels*alpha);
             if(focus==CloseBase+i)FocusRing(cb,Design::Radius::button);}
@@ -2567,6 +2571,9 @@ public:
             DrawFavicon(n,{favicon.left,favicon.top,favicon.right,favicon.bottom},(strip.SwapsClose(n,selected)?1-closeShown:1)*Motion::TabSleep::Favicon(dim)*a);
             DrawHermesMark(n,{favicon.left,favicon.top,favicon.right,favicon.bottom},surfaceColor,(strip.SwapsClose(n,selected)?1-closeShown:1)*a);
             if(strip.Titled(n)&&title.right-title.left>=Design::Size::icon)DrawTabTitle(titles[n],{title.left,title.top,n==selected&&strip.HasClose(n)?close.left-4:title.right,title.bottom},n==selected,(titleRest+(Design::Text::primary-titleRest)*std::max(selectedness,.6f*tabHover))*a*layoutTexts,Design::TabStrip::Narrow(box));
+            if(Motion::TabSleep::Strike(dim)>0){D2D1_RECT_F line{favicon.left,favicon.top,favicon.right,favicon.bottom};
+                if(strip.Titled(n)&&title.right-title.left>=Design::Size::icon){const auto& type=Design::TabStrip::Narrow(box)?Design::Type::tabNarrow:Design::Type::tab;line={title.left,title.top,std::min(title.right,title.left+TextWidth(titles[n],type.size,false,false,type.tracking)),title.bottom};}
+                SleepStrike(line,dim,titleRest*a*layoutTexts);}
             // With the close showing on an inactive tab, the title dissolves into the tab surface over 20 DIP.
             const float titleVeil=strip.Titled(n)&&strip.HasClose(n)&&closable&&!fixedClose?std::min(1.f,closeShown):0.f;
             if(keyed)tabSnapshots[item.key].veil=titleVeil;
