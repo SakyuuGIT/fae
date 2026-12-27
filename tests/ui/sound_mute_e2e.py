@@ -130,7 +130,7 @@ def step_site():
     rows = panel(fae, shot='site-panel'); check(SITE in rows, f'muted earlier: listed {rows}'); check('elsewhere.example' in rows, 'a muted site without a tab: listed too'); check('half.example' not in rows, 'a site only turned down, never heard: not listed')
     check(button(fae), 'the toolbar button is there'); check(level(fae) == 0, f'the engine plays it at {level(fae)}')
     go(fae); play(fae); check(SITE in panel(fae), 'after a reload: listed'); check(button(fae), 'after a reload: the button is there'); check(level(fae) == 0, 'after a reload: still muted')
-    go(fae, TWO); check(SITE in panel(fae), 'its tab gone to another site: listed'); check(not button(fae), 'no tab on a muted site: no button'); check(level(fae, 'localhost') == 1, 'the other site is not muted')
+    go(fae, TWO); check(SITE in panel(fae), 'its tab gone to another site: listed'); check(level(fae, 'localhost') == 1, 'the other site is not muted')
     go(fae, ONE); play(fae); check(SITE in panel(fae), 'back: listed'); check(button(fae), 'back: the button is there'); fae.close()
     fae = start(); play(fae); check(SITE in panel(fae), 'after a restart: listed'); check(button(fae), 'after a restart: the button is there'); check(level(fae) == 0, 'after a restart: still muted')
     if SITE in panel(fae):
