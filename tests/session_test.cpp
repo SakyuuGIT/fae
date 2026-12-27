@@ -45,6 +45,10 @@ int main(){
      assert(r.containers==s.containers&&r.pinned==1&&r.tabGroups.size()==1);
      State none{{"a","b"},0,{},0,{},{0,0}};std::stringstream f2;Write(f2,none);assert(f2.str().find("containers")==std::string::npos&&Read(f2).containers.empty());
      std::istringstream bad("browser-session-2\n0\n1\n\"a\"\n0\ncontainers 1 4 2\n");auto k=Read(bad);assert(k.urls.size()==1&&k.containers.empty());}
+    // Muted tabs, after the containers; none: no record; a damaged one is dropped, the tabs kept.
+    {State s{{"a","b","c"},0,{},0,{},{0,3,0},{0,2}};std::stringstream f;Write(f,s);auto r=Read(f);assert(r.muted==s.muted&&r.containers==s.containers);
+     State none{{"a"},0,{}};std::stringstream f2;Write(f2,none);assert(f2.str().find("muted")==std::string::npos&&Read(f2).muted.empty());
+     std::istringstream bad("browser-session-2\n0\n1\n\"a\"\n0\nmuted 1 4\n");auto k=Read(bad);assert(k.urls.size()==1&&k.muted.empty());}
     // SEC-21: a saved address the engine refuses is restored as a new tab (RestoreSession's filter), not replayed into
     // Navigate at every start; the other tabs and the tab count (so the split groups) are kept.
     {State saved{{"http://","https://ok.test/","https://a b/","https://1.2.3.4.5/",""},1,{}};std::stringstream file;Write(file,saved);auto back=Read(file);

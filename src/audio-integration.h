@@ -235,8 +235,16 @@ void AudioAudibleChanged(const std::shared_ptr<Tab>& t){
     if(t->audio.site.empty())return; // only web sites are listed (their volume is per site)
     if(t->audio.SetAudible(audible!=FALSE,now)){Log(std::wstring(L"AUDIO ")+(audible?L"audible ":L"silent ")+t->audio.site);RefreshAudio();if(!audible)TabMemorySchedule(); /* kept while it played: it may go now, nothing else would look again */}
 }
+// « Couper le son de l’onglet »: the engine's own mute, beside « couper en arrière-plan » (ApplyTabSettings).
+void ApplyTabMute(const std::shared_ptr<Tab>& t){
+    if(!t||t->closed||!t->view.p)return;   // no page yet: RegisterAudio applies it
+    Com<ICoreWebView2_8> v8;if(FAILED(t->view->QueryInterface(IID_ICoreWebView2_8,(void**)&v8.p))||!v8.p)return;
+    v8->put_IsMuted(t->muted||(settings.muteBackground&&t!=Active())?TRUE:FALSE);BOOL engine=FALSE;v8->get_IsMuted(&engine);
+    Log(std::wstring(L"AUDIO tab mute ")+(t->muted?L"on":L"off")+L" engine="+(engine?L"1":L"0"));
+}
+void SetTabMuted(const std::shared_ptr<Tab>& t,bool on){if(!t||t->closed||t->muted==on)return;t->muted=t->audio.mutedTab=on;ApplyTabMute(t);RefreshAudio();}
 void RegisterAudio(const std::shared_ptr<Tab>& t,const PopupHost::RequestPtr& popup){
-    InjectAudioScript(t,popup);
+    InjectAudioScript(t,popup);if(t->muted){t->audio.mutedTab=true;ApplyTabMute(t);}
     const EngineTab weak(t);EventRegistrationToken token{};Com<ICoreWebView2_8> v8;
     if(FAILED(t->view->QueryInterface(IID_ICoreWebView2_8,(void**)&v8.p))||!v8.p){Log(L"AUDIO ICoreWebView2_8 unavailable: sites are not listed");return;}
     auto audible=Callback<ICoreWebView2IsDocumentPlayingAudioChangedEventHandler,ICoreWebView2*,IUnknown*>([weak](ICoreWebView2*,IUnknown*)->HRESULT{if(!halted)AudioAudibleChanged(weak.lock());return S_OK;});

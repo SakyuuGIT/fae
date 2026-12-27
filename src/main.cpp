@@ -241,7 +241,7 @@ struct ErrorPageState { std::wstring shown,token; bool pending=false; int kind=0
     std::vector<std::wstring> links;   // where « Aller sur… » and the last pages lead (index 0, then 1..3): kept here, never taken from the page
     int forcedCert=-1; std::wstring forcedIssuer; /* sandbox: a certificate case to show (status, example issuer) */ };
 struct Tab { unsigned serial=NextTabSerial(); Com<ICoreWebView2Controller> controller; Com<ICoreWebView2> view; std::wstring youtubeCap;   /* its script's id (src/ad-sites.h) */ Com<ICoreWebView2_15> faviconView; NativeChrome::FaviconState favicon; NativeChrome::Loading::State loading; std::wstring title=TR(tab_new),uri; bool closed=false,home=true,refreshing=false,certificateError=false;bool settingsPage=false; /* « Réglages », without a WebView (src/settings-tab.h) */ int label=0; /* tab group (src/tab-groups.h) */ int container=0; /* src/containers.h */ double zoomApplied=0; /* the zoom factor Fae last put (site-zoom.h); 0: none yet */
-    ULONGLONG hiddenAt=GetTickCount64(); bool sleeping=false; bool pinned=false; /* pinned tabs come first */ bool picked=false; /* in the multi-selection */ HttpsOnlyState https; bool holed=false; /* #127: window region cut under the column over the page */ // hiddenAt: when it last stopped being shown
+    ULONGLONG hiddenAt=GetTickCount64(); bool sleeping=false; bool pinned=false; /* pinned tabs come first */ bool muted=false; /* « Couper le son de l’onglet », kept in the session */ bool picked=false; /* in the multi-selection */ HttpsOnlyState https; bool holed=false; /* #127: window region cut under the column over the page */ // hiddenAt: when it last stopped being shown
     AddressBar::Draft addressDraft;   // QA 16/12 Adresse 2: the address field's unsent text, kept with its tab
     // Split view: group id (0 = none), relative size, use order (rails collapse the least
     // recent), on screen now, first navigation done (until then the controller stays hidden).
@@ -2226,7 +2226,7 @@ void RestoreSession(){KeepContentTransition keep; // a cold profile's tabs come 
     std::vector<int> overflowContainers;size_t at=0;
     std::vector<std::wstring> overflow; // past 128 tabs: offered in a new window, never dropped silently
     createUnloaded=!settings.smooth&&!smoke&&state.urls.size()>1;   // Plume, Équilibré: only the tab shown starts (Select below)
-    for(const auto& url:state.urls){nextTabLabel=0;int size=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,url.data(),(int)url.size(),nullptr,0);std::wstring uri(size,0);if(size)MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,url.data(),(int)url.size(),uri.data(),size);if(!AddressBar::Navigable(uri))uri.clear(); /* an address the engine refuses comes back as a new tab */const size_t tab=at++;int container=privateWindow||tab>=state.containers.size()?0:state.containers[tab];if(container){const int kept=RestoreContainer(container);if(!kept)uri.clear(); /* its container was deleted: the page opens nowhere else */container=kept;}if(pages.size()>=128){overflow.push_back(uri);overflowContainers.push_back(container);continue;}nextTabContainer=container;NewTab(uri);nextTabContainer=-1;}
+    for(const auto& url:state.urls){nextTabLabel=0;int size=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,url.data(),(int)url.size(),nullptr,0);std::wstring uri(size,0);if(size)MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,url.data(),(int)url.size(),uri.data(),size);if(!AddressBar::Navigable(uri))uri.clear(); /* an address the engine refuses comes back as a new tab */const size_t tab=at++;int container=privateWindow||tab>=state.containers.size()?0:state.containers[tab];if(container){const int kept=RestoreContainer(container);if(!kept)uri.clear(); /* its container was deleted: the page opens nowhere else */container=kept;}if(pages.size()>=128){overflow.push_back(uri);overflowContainers.push_back(container);continue;}nextTabContainer=container;const size_t before=pages.size();NewTab(uri);nextTabContainer=-1;if(pages.size()>before&&std::find(state.muted.begin(),state.muted.end(),(int)tab)!=state.muted.end())pages.back()->muted=true; /* applied with its page: RegisterAudio */}
     createUnloaded=false;nextTabLabel=-1;
     if(!overflow.empty())Defer([overflow,overflowContainers]{ShowPartialRestoreToast(overflow,overflowContainers);});
     const bool fresh=pages.empty()&&opening.empty(); // nothing restored, no link: the start's own new tab
@@ -3607,15 +3607,15 @@ void ApplyZoomSettings(){for(auto& t:pages)ApplyZoom(t);ApplyPages();if(auto t=A
 // SETTINGS(tabs): tab position, close confirmation and close-with-last-tab are read where tabs
 // open/close (UserTabIndex, ConfirmWindowClose, CloseAt). Here: "Couper le son des onglets en
 // arrière-plan", only the active tab plays sound. Re-applied by TabShown (selection) and for each
-// new webview. There is no per-tab user mute, so turning it off unmutes every tab; while it has
-// never been on, no tab is touched.
+// new webview. A tab muted from its own menu (Tab::muted) stays muted either way; while neither
+// is used, no tab is touched.
 bool backgroundMuted=false;
 void ApplyTabSettings(){
     if(halted||(!settings.muteBackground&&!backgroundMuted))return;
     static bool logged=false;auto active=Active();
     for(auto& t:pages){if(!t||t->closed||!t->view.p)continue;
         Com<ICoreWebView2_8> v8;HRESULT hr=t->view->QueryInterface(IID_ICoreWebView2_8,(void**)&v8.p);
-        if(SUCCEEDED(hr)&&v8.p)hr=v8->put_IsMuted(settings.muteBackground&&t!=active?TRUE:FALSE);else if(SUCCEEDED(hr))hr=E_NOINTERFACE;
+        if(SUCCEEDED(hr)&&v8.p)hr=v8->put_IsMuted(t->muted||(settings.muteBackground&&t!=active)?TRUE:FALSE);else if(SUCCEEDED(hr))hr=E_NOINTERFACE;
         if(FAILED(hr)&&!logged){Log(L"SETTINGS mute background tabs unavailable "+HrText(hr));logged=true;}
     }
     backgroundMuted=settings.muteBackground;
@@ -5344,10 +5344,14 @@ void EmptyAreaMenu(int anchor){
     if(chosen==EmptyNewTab)Command('T');else if(chosen==EmptyReopen)Command('U');
     else if(chosen>=EmptyPosition&&chosen<EmptyPosition+BrowserSettings::TabsPositionCount)SetTabsPosition(static_cast<BrowserSettings::TabsPosition>(chosen-EmptyPosition));
 }
-enum TabMenuId{NewTabItem=1,ReloadItem,CopyItem,ReopenItem,CloseItem,CloseOthersItem,PrintItem,PdfItem,DuplicateItem,PinItem=10,PlaceRight=20,PlaceLeft,PlaceTop,PlaceBottom,ReverseItem,OrientItem,ResizeItem,QuitItem,TabsPositionItem=40};
+enum TabMenuId{NewTabItem=1,ReloadItem,CopyItem,ReopenItem,CloseItem,CloseOthersItem,PrintItem,PdfItem,DuplicateItem,PinItem=10,MuteSiteItem,MuteTabItem,PlaceRight=20,PlaceLeft,PlaceTop,PlaceBottom,ReverseItem,OrientItem,ResizeItem,QuitItem,TabsPositionItem=40};
+// The site of the tab, everywhere (its level in the sounds panel); never from the Private container, whose sites leave no trace.
+CM::Item MuteSiteRow(const std::shared_ptr<Tab>& tab){const auto site=InPrivateJar(tab)?std::wstring():AU::SiteKey(tab->uri);const bool muted=audioVolumes.Muted(site);
+    return CM::With(CM::Command(MuteSiteItem,muted?TR(cmd_unmute_site):TR(cmd_mute_site),L"",!site.empty()),muted?L"son":L"muet");}
 // The menu's first group (A: « Dupliquer l’onglet » under « Actualiser », no separator).
 std::vector<CM::Item> TabMenuTop(const std::shared_ptr<Tab>& tab){const bool link=!tab->home&&!tab->uri.empty();
-    return {CM::With(CM::Command(NewTabItem,TR(tab_new),L"Ctrl+T"),L"plus"),CM::With(CM::Command(ReloadItem,TR(cmd_reload),L"Ctrl+R",tab->view.p!=nullptr),L"recharger"),CM::With(CM::Command(DuplicateItem,TR(cmd_duplicate_tab),TR(key_ctrl_shift_k)),L"copier"),CM::With(CM::Command(PinItem,tab->pinned?TR(cmd_unpin_tab):TR(cmd_pin_tab),L"",tab->pinned||!tab->group),L"epingle") /* a split member is not pinned */,CM::With(CM::Command(CopyItem,TR(chrome_tip_copy_link),L"",link),L"lien"),CM::Separator()};}
+    return {CM::With(CM::Command(NewTabItem,TR(tab_new),L"Ctrl+T"),L"plus"),CM::With(CM::Command(ReloadItem,TR(cmd_reload),L"Ctrl+R",tab->view.p!=nullptr),L"recharger"),CM::With(CM::Command(DuplicateItem,TR(cmd_duplicate_tab),TR(key_ctrl_shift_k)),L"copier"),CM::With(CM::Command(PinItem,tab->pinned?TR(cmd_unpin_tab):TR(cmd_pin_tab),L"",tab->pinned||!tab->group),L"epingle") /* a split member is not pinned */,
+        MuteSiteRow(tab),CM::With(CM::Command(MuteTabItem,tab->muted?TR(cmd_unmute_tab):TR(cmd_mute_tab),L"",link||tab->muted),tab->muted?L"son":L"muet"),CM::With(CM::Command(CopyItem,TR(chrome_tip_copy_link),L"",link),L"lien"),CM::Separator()};}
 void TabContextMenu(int tabIndex,int anchor){
     if(tabIndex<0||tabIndex>=(int)pages.size())return;
     auto tab=pages[tabIndex];if(tab->hermesSpace){HermesTabMenu(tab,anchor);return;}
@@ -5393,6 +5397,9 @@ void TabContextMenu(int tabIndex,int anchor){
     case CopyItem:if(tabIndex==current)Command('C');else if(CopyToClipboard(SharedLink(tab->uri)))AnnounceCopied();break;
     case ReopenItem:Command('U');break;
     case DuplicateItem:for(auto& t:targets)DuplicateTab(t);break;   // the clicked tab, active or not (or the selection)
+    case MuteSiteItem:{const auto site=AU::SiteKey(tab->uri);const bool on=!audioVolumes.Muted(site);std::set<std::wstring> sites{site};for(auto& t:targets)if(!InPrivateJar(t))sites.insert(AU::SiteKey(t->uri));
+        for(auto& s:sites)if(!s.empty()&&audioVolumes.Muted(s)!=on)AudioVolumeChanged(s,on?0:audioVolumes.Unmuted(s),true);AudioSaveDue();RefreshAudio();break;}
+    case MuteTabItem:{const bool on=!tab->muted;for(auto& t:targets)if(!t->settingsPage&&!t->hermesSpace)SetTabMuted(t,on);SaveSession();break;}
     case PinItem:{const bool on=!tab->pinned;for(auto& t:targets)if(!on||!t->group)SetTabPinned(t,on);break;}
     // The preview draws inside the page: a background tab is brought forward first.
     case PrintItem:{auto it=std::find(pages.begin(),pages.end(),tab);if(it==pages.end())break;if(tab!=Active())Select((int)(it-pages.begin()));PrintPage(tab);break;}

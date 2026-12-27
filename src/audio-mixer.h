@@ -172,6 +172,7 @@ inline bool ParseReport(const std::wstring& m, Report& r) {
 enum class Kind { Silent, Effect, Media };
 struct TabAudio {
     std::wstring site;
+    bool mutedTab = false; // muted from the tab's menu, not in the background
     bool audible = false, muted = false, heard = false; // heard: produced sound since it reached this site
     Time audibleSince{}, lastAudible{}, firstHeard{};
     Report report;
@@ -225,7 +226,7 @@ public:
 struct Row {
     std::wstring site, title, detail, artist, artwork, status;
     int percent = DefaultPercent, unmuted = DefaultPercent, tabs = 0, tab = -1; // tab: index of the tab the row opens, -1: none open
-    Kind kind = Kind::Silent; bool playingMedia = false, muted = false, video = false, held = false; double position = -1, duration = -1;
+    Kind kind = Kind::Silent; bool playingMedia = false, muted = false, mutedTab = false, video = false, held = false; double position = -1, duration = -1;
 };
 struct TabView { const TabAudio* audio = nullptr; std::wstring title; bool active = false; };
 inline std::wstring StatusText(Kind kind, bool media, bool muted) {
@@ -251,13 +252,14 @@ inline std::vector<Row> Rows(const std::vector<TabView>& tabs, const Volumes& vo
     for (auto& [site, pick] : best) {
         const auto& t = tabs[pick.tab]; const auto& a = *t.audio; const auto& r = a.report;
         Row row; row.site = site; row.tab = pick.tab; row.tabs = counts[site]; row.percent = volumes.Get(site); row.unmuted = volumes.Unmuted(site);
-        row.kind = a.At(now); row.playingMedia = r.playing > 0 || r.session == 2; row.muted = a.muted; row.video = r.video > 0; row.held = r.held > 0 && !r.playing; row.position = r.position; row.duration = r.live ? -1 : r.longest;
+        row.kind = a.At(now); row.playingMedia = r.playing > 0 || r.session == 2; row.muted = a.muted; row.mutedTab = a.mutedTab; row.video = r.video > 0; row.held = r.held > 0 && !r.playing; row.position = r.position; row.duration = r.live ? -1 : r.longest;
         row.title = !r.title.empty() ? r.title : !t.title.empty() ? Detail::Clean(t.title) : site;
         row.artwork = r.artwork;
         std::wstring detail = r.artist; if (!r.title.empty() && detail.empty() && !r.album.empty()) detail = r.album;
         row.artist = detail;
         row.detail = detail.empty() ? site : detail + L" · " + site;
         row.status = StatusText(row.kind, a.MediaEvidence() || r.session != 0, a.muted && a.audible);
+        if (a.mutedTab) row.status = TR(sounds_tab_muted);
         if (row.tabs > 1) row.detail += L" · " + TRP(audio_tabs_count, row.tabs);
         ordered.push_back({pick.first, row});
     }

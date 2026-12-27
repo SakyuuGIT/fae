@@ -39,6 +39,7 @@ class Page final : public Sheet::Page {
     static std::wstring Line(const Audio::Row& r) {
         std::wstring who = r.artist.empty() ? r.site : TRF(sounds_artist_site, r.artist, r.site);
         if (r.duration > 0 && r.position >= 0) return TRF(sounds_position, who, TimeText(r.position), TimeText(r.duration));
+        if (r.mutedTab) return who + L", " + TR(sounds_tab_muted);
         if (r.muted) return who + L", " + TR(sounds_muted_tab);
         return r.kind == Audio::Kind::Media ? who : who + L", " + (r.held ? TR(sounds_paused) : r.kind == Audio::Kind::Effect ? TR(sounds_short) : TR(sounds_silent));
     }
