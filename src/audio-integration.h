@@ -115,7 +115,7 @@ void AudioArtArrived(LPARAM){
 // ---- Model -> chrome / panel ---------------------------------------------------------------
 std::vector<AU::Row> AudioRows(NativeChrome::Motion::Time now){
     std::vector<AU::TabView> views;
-    for(int i=0;i<(int)pages.size();++i){auto& t=pages[i];views.push_back({t->closed?nullptr:&t->audio,t->title,i==current});}
+    for(int i=0;i<(int)pages.size();++i){auto& t=pages[i];if(!t->closed&&t->audio.site.empty()&&!InPrivateJar(t))t->audio.SiteChanged(AU::SiteKey(t->uri),now); /* not loaded yet: its site may be a muted one */views.push_back({t->closed?nullptr:&t->audio,t->title,i==current});}
     return AU::Rows(views,audioVolumes,now);
 }
 std::vector<NativeChrome::SoundsUI::Item> AudioItems(const std::vector<AU::Row>& rows){
@@ -141,7 +141,7 @@ void RefreshAudio(){if(WorkspaceParked())return; /* a hidden profile's event: th
         if(a.At(now)==AU::Kind::Media)music=true;}
     audioToolbar.Update(music,now);
     const auto rows=AudioRows(now);
-    const bool shown=!rows.empty()||audioPanel.Visible();
+    const bool shown=std::any_of(rows.begin(),rows.end(),[](const AU::Row& r){return r.tab>=0;})||audioPanel.Visible();
     if(shown!=chrome.audioShown){chrome.audioShown=shown;chrome.audioIcon.Show(shown,now);if(!shown&&keyboardFocus=='V')keyboardFocus='Y';Layout();SyncAccessibility();
         Log(shown?L"AUDIO toolbar button shown":L"AUDIO toolbar button hidden");}
     const bool wasMusic=chrome.audioIcon.Music();
